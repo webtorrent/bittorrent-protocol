@@ -612,6 +612,18 @@ test('PE: repeated constant messages survive encryption', t => {
 })
 
 // All encryptors share 1 DiffieHellman object, so a handshake must not use the private key of another handshake
+test('PE: an invalid public key closes the wire', t => {
+  t.plan(4)
+
+  for (const type of ['tcpIncoming', 'tcpOutgoing']) {
+    for (const byte of [0x00, 0xff]) {
+      const wire = new Wire(type, 1)
+      wire.once('close', () => t.pass(`${type} closed for a key of 0x${byte.toString(16)} bytes`))
+      wire.write(new Uint8Array(96).fill(byte))
+    }
+  }
+})
+
 test('PE: concurrent handshakes keep separate keys', t => {
   const infoHash = hex()
   const pairs = Array.from({ length: 10 }, () => ({

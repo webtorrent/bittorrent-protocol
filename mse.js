@@ -234,7 +234,14 @@ export class MessageStreamEncryptor {
       pubKeyPrefix => {
         this.wire._parse(76, pubKeySuffix => {
           this.handleStepB1(concat([pubKeyPrefix, pubKeySuffix]))
-          const step2 = this.generateStepB2()
+          let step2
+          try {
+            step2 = this.generateStepB2()
+          } catch (err) {
+            this.wire._debug('Error: invalid public key in step 1: %s', err.message)
+            this.wire.destroy()
+            return
+          }
           this.state = 'sentPe2'
           this._handlePe3()
           this.wire._debug('PE: handled step 1, sent step 2 (responder)')
@@ -257,7 +264,13 @@ export class MessageStreamEncryptor {
       pubKeyPrefix => {
         this.wire._parse(76, pubKeySuffix => {
           const pubKey = concat([pubKeyPrefix, pubKeySuffix])
-          this.handleStepA2(pubKey)
+          try {
+            this.handleStepA2(pubKey)
+          } catch (err) {
+            this.wire._debug('Error: invalid public key in step 2: %s', err.message)
+            this.wire.destroy()
+            return
+          }
           this.state = 'gotPe2'
           this.wire._debug('PE: handled step 2 (initiator)')
           this._advanceEncryption()
