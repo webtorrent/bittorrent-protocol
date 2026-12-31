@@ -1,3 +1,10 @@
+## [5.0.10](https://github.com/webtorrent/bittorrent-protocol/compare/v5.0.9...v5.0.10) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** update dependency uint8-util to ^2.3.3 ([#213](https://github.com/webtorrent/bittorrent-protocol/issues/213)) ([a34a302](https://github.com/webtorrent/bittorrent-protocol/commit/a34a30211f3ccdba3586e37fbb122ad6814d347f))
+
 ## [5.0.9](https://github.com/webtorrent/bittorrent-protocol/compare/v5.0.8...v5.0.9) (2026-07-27)
 
 
