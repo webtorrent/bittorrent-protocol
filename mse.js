@@ -52,6 +52,8 @@ function createRC4Cipher (key) {
 
 const DH_PRIME = 'ffffffffffffffffc90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74020bbea63b139b22514a08798e3404ddef9519b3cd3a431b302b0a6df25f14374fe1356d6d51c245e485b576625e7ec6f44c42e9a63a36210000000000090563'
 const DH_GENERATOR = 2
+const DH_PRIVATE_KEY_LENGTH = 20
+const DH = crypto.createDiffieHellman(DH_PRIME, 'hex', DH_GENERATOR)
 
 const REQ1_STR = text2arr('req1')
 const REQ2_STR = text2arr('req2')
@@ -115,7 +117,7 @@ export class MessageStreamEncryptor {
       this.skeyHex = skeyHex || null
     }
     this.state = 'idle' // idle | sentPe1 | gotPe2 | sentPe3 | gotPe3 | done
-    this._dh = null
+    this._privateKey = null
     this._isEncrypted = false
     this.S = null
     this.encryptCipher = null
@@ -127,10 +129,9 @@ export class MessageStreamEncryptor {
   }
 
   get dh () {
-    if (!this._dh) {
-      this._dh = crypto.createDiffieHellman(DH_PRIME, 'hex', DH_GENERATOR)
-    }
-    return this._dh
+    this._privateKey ??= randomBytes(DH_PRIVATE_KEY_LENGTH)
+    DH.setPrivateKey(this._privateKey)
+    return DH
   }
 
   //
@@ -233,7 +234,14 @@ export class MessageStreamEncryptor {
       pubKeyPrefix => {
         this.wire._parse(76, pubKeySuffix => {
           this.handleStepB1(concat([pubKeyPrefix, pubKeySuffix]))
-          const step2 = this.generateStepB2()
+          let step2
+          try {
+            step2 = this.generateStepB2()
+          } catch (err) {
+            this.wire._debug('Error: invalid public key in step 1: %s', err.message)
+            this.wire.destroy()
+            return
+          }
           this.state = 'sentPe2'
           this._handlePe3()
           this.wire._debug('PE: handled step 1, sent step 2 (responder)')
@@ -256,7 +264,13 @@ export class MessageStreamEncryptor {
       pubKeyPrefix => {
         this.wire._parse(76, pubKeySuffix => {
           const pubKey = concat([pubKeyPrefix, pubKeySuffix])
-          this.handleStepA2(pubKey)
+          try {
+            this.handleStepA2(pubKey)
+          } catch (err) {
+            this.wire._debug('Error: invalid public key in step 2: %s', err.message)
+            this.wire.destroy()
+            return
+          }
           this.state = 'gotPe2'
           this.wire._debug('PE: handled step 2 (initiator)')
           this._advanceEncryption()
@@ -298,6 +312,7 @@ export class MessageStreamEncryptor {
     this.state = 'done'
     this.encryptionMethod = encMethod
     this.cryptoHandshakeDone = true
+    this._privateKey = null
     if (encMethod === 2) this._isEncrypted = true
     if (this.wire._bufferSize > 0) {
       const buf = concat(this.wire._buffer, this.wire._bufferSize)

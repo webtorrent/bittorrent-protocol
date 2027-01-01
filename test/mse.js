@@ -68,7 +68,7 @@ test('PE: wire-to-wire full handshake', t => {
 })
 
 test('PE: handshake state transitions', t => {
-  t.plan(8)
+  t.plan(10)
 
   const infoHash = hex()
   const { wireA, wireB } = piped(2)
@@ -80,12 +80,14 @@ test('PE: handshake state transitions', t => {
     t.equal(wireA._peState, 'done', 'initiator peState done')
     t.equal(wireA._encryptionMethod, 2, 'initiator using RC4')
     t.ok(wireA._cryptoHandshakeDone, 'initiator crypto handshake flagged')
+    t.notOk(wireA._encryptor._privateKey, 'initiator discarded its private key')
   })
 
   wireB.once('crypto-handshake', () => {
     t.equal(wireB._peState, 'done', 'responder peState done')
     t.equal(wireB._encryptionMethod, 2, 'responder using RC4')
     t.ok(wireB._cryptoHandshakeDone, 'responder crypto handshake flagged')
+    t.notOk(wireB._encryptor._privateKey, 'responder discarded its private key')
   })
 
   startCrypto(wireA, wireB, infoHash)
@@ -607,4 +609,37 @@ test('PE: repeated constant messages survive encryption', t => {
   wireB.once('handshake', onHandshake)
 
   startCrypto(wireA, wireB, infoHash)
+})
+
+// All encryptors share 1 DiffieHellman object, so a handshake must not use the private key of another handshake
+test('PE: an invalid public key closes the wire', t => {
+  t.plan(4)
+
+  for (const type of ['tcpIncoming', 'tcpOutgoing']) {
+    for (const byte of [0x00, 0xff]) {
+      const wire = new Wire(type, 1)
+      wire.once('close', () => t.pass(`${type} closed for a key of 0x${byte.toString(16)} bytes`))
+      wire.write(new Uint8Array(96).fill(byte))
+    }
+  }
+})
+
+test('PE: concurrent handshakes keep separate keys', t => {
+  const infoHash = hex()
+  const pairs = Array.from({ length: 10 }, () => ({
+    initiator: new MessageStreamEncryptor(infoHash),
+    responder: new MessageStreamEncryptor(infoHash)
+  }))
+
+  // Do each step for all pairs before the next step
+  for (const pair of pairs) pair.step1 = pair.initiator.generateStepA1()
+  for (const pair of pairs) {
+    pair.responder.handleStepB1(pair.step1)
+    pair.step2 = pair.responder.generateStepB2()
+  }
+  for (const pair of pairs) pair.initiator.handleStepA2(pair.step2)
+
+  t.ok(pairs.every(({ initiator, responder }) => equal(initiator.S, responder.S)), 'both sides of each pair have the same secret')
+  t.equal(new Set(pairs.map(({ initiator }) => arr2hex(initiator.S))).size, pairs.length, 'each pair has a different secret')
+  t.end()
 })
