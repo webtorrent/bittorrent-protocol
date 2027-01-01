@@ -13,6 +13,7 @@ const debug = Debug('bittorrent-protocol')
 const BITFIELD_GROW = 400000
 const KEEP_ALIVE_TIMEOUT = 55000
 const ALLOWED_FAST_SET_MAX_LENGTH = 100
+const MAX_MESSAGE_LENGTH = 1024 * 1024 // same as libtorrent
 
 const MESSAGE_PROTOCOL = text2arr('\u0013BitTorrent protocol')
 const MESSAGE_KEEP_ALIVE = new Uint8Array([0x00, 0x00, 0x00, 0x00])
@@ -34,7 +35,7 @@ const MESSAGE_HAVE_NONE = new Uint8Array([0x00, 0x00, 0x00, 0x01, 0x0F])
  * @returns number
  */
 function getUint32 (buffer, at = 0) {
-  return (buffer[at] << 24) | (buffer[at + 1] << 16) | (buffer[at + 2] << 8) | buffer[at + 3]
+  return ((buffer[at] << 24) | (buffer[at + 1] << 16) | (buffer[at + 2] << 8) | buffer[at + 3]) >>> 0
 }
 
 /**
@@ -944,7 +945,10 @@ class Wire extends Duplex {
    */
   _onMessageLength (buffer) {
     const length = getUint32(buffer)
-    if (length > 0) {
+    if (length > MAX_MESSAGE_LENGTH && this.type !== 'webSeed') { // a web seed sends full pieces
+      this._debug('Error: message is too long (%d)', length)
+      this.destroy()
+    } else if (length > 0) {
       this._parse(length, this._onMessage)
     } else {
       this._onKeepAlive()
