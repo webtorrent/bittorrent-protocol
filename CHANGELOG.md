@@ -1,3 +1,10 @@
+## [5.0.11](https://github.com/webtorrent/bittorrent-protocol/compare/v5.0.10...v5.0.11) (2027-01-01)
+
+
+### Performance Improvements
+
+* use shared dh ([#215](https://github.com/webtorrent/bittorrent-protocol/issues/215)) ([2f93acb](https://github.com/webtorrent/bittorrent-protocol/commit/2f93acbb540150219ac5df3b395fd7e0377f9744))
+
 ## [5.0.10](https://github.com/webtorrent/bittorrent-protocol/compare/v5.0.9...v5.0.10) (2026-12-31)
 
 
