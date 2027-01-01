@@ -482,3 +482,25 @@ test('Fast Extension disabled: reject', t => {
   wire.on('close', () => { t.pass('wire closed') })
   wire._onReject(42, 0, 99)
 })
+
+for (const [length, type, closes] of [[0x7fffffff, 'tcpIncoming', true], [0xffffffff, 'tcpIncoming', true], [1024 * 1024, 'tcpIncoming', false], [16 * 1024 * 1024, 'webSeed', false]]) {
+  test(`${closes ? 'Close' : 'Keep'} a ${type} connection when the message length is ${length}`, t => {
+    const wire = new Protocol(type)
+    const peer = new Protocol()
+    wire.on('error', () => {})
+    wire.on('keep-alive', () => t.fail('the length is not 0'))
+    peer.pipe(wire)
+    wire.once('handshake', () => {
+      const header = Buffer.alloc(4)
+      header.writeUInt32BE(length)
+      queueMicrotask(() => wire.write(header))
+      setTimeout(() => {
+        t.equal(wire.destroyed, closes)
+        wire.destroy()
+        peer.destroy()
+        t.end()
+      }, 100)
+    })
+    peer.handshake(Buffer.from('01234567890123456789'), Buffer.from('12345678901234567890'))
+  })
+}
