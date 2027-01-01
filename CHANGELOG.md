@@ -1,3 +1,10 @@
+## [5.0.12](https://github.com/webtorrent/bittorrent-protocol/compare/v5.0.11...v5.0.12) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** update dependency streamx to ^2.28.1 ([#208](https://github.com/webtorrent/bittorrent-protocol/issues/208)) ([a569b51](https://github.com/webtorrent/bittorrent-protocol/commit/a569b510980afa0225610c1750657ea4c0422ecb))
+
 ## [5.0.11](https://github.com/webtorrent/bittorrent-protocol/compare/v5.0.10...v5.0.11) (2027-01-01)
 
 
